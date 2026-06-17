@@ -114,9 +114,15 @@ class SnapeBot
         $this->botToken = $botToken;
         $this->botUsername = $this->settings['botUsername'];
         $this->tName = is_array($this->settings['database']) ? ($this->settings['database']['tableName'] ?? 'SnapeBot') : 'SnapeBot';
+        if (!preg_match('/^[A-Za-z0-9_]+$/', $this->tName)) {
+            throw new Exception('Invalid table name. Only letters, numbers and underscores are allowed.');
+        }
+        if ($this->settings['cbDataEncryption'] && ('SnapeBotKey2019' === $this->settings['encryptionData']['key'] || 'SnapeBotAwesomeIV2019' === $this->settings['encryptionData']['iv'])) {
+            trigger_error('SnapeBot: cbDataEncryption is enabled but the default encryption key/iv are in use. Set your own "encryptionData" key and iv, otherwise the callback data encryption is not secure.', E_USER_WARNING);
+        }
 
         if ($this->settings['getBotInformations'] || !isset($this->settings['botUsername'])) {
-            $getMe = (new \neneone\snapeBot\BotAPI($botToken))->getMe();
+            $getMe = (new \neneone\SnapeBot\BotAPI($botToken))->getMe();
             if (isset($getMe['result']['username'])) {
                 $this->botInformations = $getMe['result'];
                 $this->settings['botUsername'] = $this->botInformations['username'];
@@ -145,6 +151,7 @@ class SnapeBot
         if ($settingsScheme == false) {
             $settingsScheme = self::$settingsScheme;
         }
+        $builtSettings = [];
         foreach ($settingsScheme as $setting => $structure) {
             if (!isset($settings[$setting]) && true == $structure['required']) {
                 throw new Exception('Missing required setting: '.$setting.'.');
@@ -263,14 +270,27 @@ class SnapeBot
     public function specialEncrypt($string)
     {
         $key = hash('sha256', $this->settings['encryptionData']['key']);
-        $iv = substr(hash('sha256', $this->settings['encryptionData']['iv']), 0, 16);
+        $iv = openssl_random_pseudo_bytes(16);
+        $cipher = openssl_encrypt($string, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
 
-        return base64_encode(openssl_encrypt($string, 'AES-256-CBC', $key, 0, $iv));
+        // The leading '!' marks the new format (random IV prepended to the
+        // ciphertext). '!' is not part of the base64 alphabet, so it can never
+        // collide with data produced by older versions.
+        return '!'.base64_encode($iv.$cipher);
     }
 
     public function specialDecrypt($string)
     {
         $key = hash('sha256', $this->settings['encryptionData']['key']);
+        if (isset($string[0]) && '!' === $string[0]) {
+            $raw = base64_decode(substr($string, 1));
+            $iv = substr($raw, 0, 16);
+            $cipher = substr($raw, 16);
+
+            return openssl_decrypt($cipher, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
+        }
+
+        // Backward compatibility: data encrypted by older versions used a fixed IV.
         $iv = substr(hash('sha256', $this->settings['encryptionData']['iv']), 0, 16);
 
         return openssl_decrypt(base64_decode($string), 'AES-256-CBC', $key, 0, $iv);

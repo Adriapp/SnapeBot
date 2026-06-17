@@ -25,7 +25,9 @@ trait DatabaseManager
     public function connectToDatabase($host, $databaseName, $username, $password)
     {
         try {
-            $db = new \PDO('mysql:host='.$host.';dbname='.$databaseName, $username, $password);
+            $db = new \PDO('mysql:host='.$host.';dbname='.$databaseName.';charset=utf8mb4', $username, $password, [
+                \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+            ]);
         } catch (\PDOException $e) {
             throw new \neneone\SnapeBot\Exception('PDOException during connection to database', 0, $e);
         }
@@ -70,6 +72,9 @@ trait DatabaseManager
     public function setPage($page = '', $userID = false, $field = 'page') {
       if($userID == false) {
         if(isset($this->userID)) $userID = $this->userID; else throw new Exception('Missing userID while required in setPage');
+      }
+      if (!preg_match('/^[A-Za-z0-9_]+$/', $field)) {
+        throw new Exception('Invalid field name in setPage.');
       }
       $q = $this->db->prepare('UPDATE '.$this->tName.' SET ' . $field . ' = :page WHERE userID = :userID');
       $q->bindParam(':page', $page);

@@ -2,7 +2,7 @@
   "name": "neneone/snapebot",
   "description": "PHP class-based framework to create Telegram Bots using webhook.",
   "type": "project",
-  "license": "AGPL-3.0-only",
+  "license": "GPL-3.0-or-later",
   "keywords": [
     "telegram",
     "bot",
@@ -23,7 +23,7 @@
     "ext-pdo": "*",
     "ext-json": "*"
   },
-  "minimum-stability": "dev",
+  "minimum-stability": "stable",
   "autoload": {
     "psr-4": {
       "neneone\\SnapeBot\\": "src/"

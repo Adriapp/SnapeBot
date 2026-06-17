@@ -275,7 +275,7 @@ trait VariablesMaker
             $r['connectedWebsite'] = $message['connected_website'];
         }
         if (isset($message['passport_data'])) {
-            $r['passportData'] = $this->parsePassport($message['passport_data']);
+            $r['passportData'] = $this->parsePassportData($message['passport_data']);
         }
         if (isset($message['reply_markup'])) {
             $r['replyMarkup'] = $message['reply_markup'];
